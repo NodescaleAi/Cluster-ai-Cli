@@ -1,78 +1,120 @@
 # Cluster AI CLI
 
-A dedicated Termux command-line interface for the original [Cluster AI](https://github.com/NodescaleAi/Cluster-ai) model project.
+A standalone, open-source terminal client for the original [NodeScaleAI Cluster AI](https://github.com/NodescaleAi/Cluster-ai) model. It is designed for Termux on Android first, with a Codex-inspired command-line workflow: one command to launch, slash commands inside chat, persistent local sessions, diagnostics, and configuration.
 
-## Current status
+This is an independent implementation. It does not copy Codex source or claim feature parity with Codex.
 
-This repository starts the CLI implementation. It is **not yet published in a Termux APT repository**, so `pkg install clusterai` will not work until the package is built, tested on-device, and accepted/published through a Termux package repository.
+## Status
 
-The CLI is intentionally a thin client for the real Cluster AI source. It does not pretend to be a model, download fake weights, or return hardcoded answers.
+**Development release: 0.2.0.** The interactive client and local session manager are implemented. Termux APT packaging and publication are not complete, so `pkg install clusterai` is a target install command, not yet a working repository install.
 
 ## Development install (Termux)
 
-Install the basic tools:
+Install prerequisites:
 
 ```sh
 pkg update
-pkg install git python
+pkg install git python -y
+git clone https://github.com/NodescaleAi/Cluster-ai.git "$HOME/Cluster-ai"
 git clone https://github.com/NodescaleAi/Cluster-ai-Cli.git
 cd Cluster-ai-Cli
-mkdir -p "$HOME/.local/bin"
-cp clusterai_cli.py "$HOME/.local/bin/clusterai"
-chmod +x "$HOME/.local/bin/clusterai"
+bash install.sh
 ```
 
-Ensure `$HOME/.local/bin` is on PATH, then set the location of the Cluster AI source:
+Add the command directory to PATH if the installer asks:
 
 ```sh
-export CLUSTERAI_CORE_DIR="$HOME/Cluster-ai"
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+Point the CLI at the core repository:
+
+```sh
+echo 'export CLUSTERAI_CORE_DIR="$HOME/Cluster-ai"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+Launch:
+
+```sh
 clusterai
 ```
 
-Clone the core repository first if needed:
+The installer creates a user-local launcher; it does not require root access.
+
+## Interactive commands
+
+Inside a chat:
+
+| Command | Action |
+|---|---|
+| `/help` | Show available commands |
+| `/clear` | Clear current context |
+| `/save [title]` | Save the current conversation |
+| `/sessions` | List saved sessions |
+| `/resume ID` | Load a saved session into the current terminal |
+| `/info` | Show model and session details |
+| `/exit` | Exit and save |
+
+Outside chat:
 
 ```sh
-git clone https://github.com/NodescaleAi/Cluster-ai.git "$HOME/Cluster-ai"
+clusterai
+clusterai chat --cpu
+clusterai chat --session SESSION_ID
+clusterai doctor
+clusterai sessions
+clusterai config
+clusterai config checkpoint "$HOME/.clusterai/cluster_ai.pt"
+clusterai --version
+clusterai --help
 ```
 
-For persistence, add the export line to `~/.bashrc`.
+Sessions and configuration are stored locally under `~/.clusterai/`. No chat history is uploaded by this CLI.
 
-## Commands
+## Model integration
 
-- `clusterai` — open interactive chat
-- `clusterai chat` — open interactive chat
-- `clusterai doctor` — check CLI, source tree, Python, PyTorch, and checkpoint
-- `clusterai version` — print CLI version
-- `clusterai --help` — show help
+The CLI loads the actual Cluster AI model implementation from `CLUSTERAI_CORE_DIR` and calls its generation function. It does not contain a canned response dictionary or pretend to train the model.
 
-Chat options are forwarded to the core chat runner, for example:
+The core currently uses PyTorch and a compatible trained checkpoint. Set a checkpoint with:
 
 ```sh
-clusterai chat --checkpoint "$HOME/.clusterai/cluster_ai.pt" --temperature 0.7
+clusterai config checkpoint /absolute/path/to/cluster_ai.pt
 ```
 
-## Model requirements
+Or set `CLUSTERAI_CHECKPOINT`. A missing checkpoint or unsupported PyTorch build will produce an explicit error. The CLI does not silently download weights.
 
-The current core chat runner uses PyTorch and a trained Cluster AI checkpoint. The CLI itself uses only Python's standard library, but model inference cannot run until a compatible PyTorch runtime and checkpoint are available.
+## Requested package install
 
-Default checkpoint: `~/.clusterai/cluster_ai.pt`
-
-Override it with `CLUSTERAI_CHECKPOINT` or `--checkpoint`.
-
-## Requested package command
-
-The target user experience is:
+The desired end-user experience is:
 
 ```sh
 pkg install clusterai
 clusterai
 ```
 
-That exact package command is a release goal, not a currently available install method. See [Termux packaging status](packaging/termux/README.md) before treating it as released.
+This requires a Termux package recipe, a tested Android-compatible dependency plan, package review, and publication in a configured APT repository. Until that release exists, use the development install above. A GitHub repository by itself does not make a package available through `pkg`.
 
-## Safety and integrity
+## Development and tests
 
-- No credentials or API keys are required by this CLI.
-- No checkpoint is silently downloaded.
-- The CLI does not claim that the model is trained or capable when a checkpoint is missing.
-- Package releases must use a pinned core revision and verified source checksum.
+```sh
+python -m py_compile clusterai_cli.py
+python -m unittest discover -s tests -v
+```
+
+CI runs the same smoke tests on pushes and pull requests.
+
+## Roadmap
+
+- [x] Termux user-local installer
+- [x] Interactive chat launcher using the real Cluster AI generation code
+- [x] Slash-command interface
+- [x] Local conversation persistence and resume
+- [x] Runtime diagnostics and local config
+- [x] Automated smoke-test workflow
+- [ ] Better terminal rendering and streaming token output
+- [ ] Model download/import manager with checksum verification
+- [ ] Android/Termux PyTorch compatibility matrix
+- [ ] Termux package recipe and reproducible package build
+- [ ] Publish `clusterai` in a Termux APT repository
