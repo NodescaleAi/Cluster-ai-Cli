@@ -144,7 +144,7 @@ def load_engine(args: argparse.Namespace):
     core = core_dir()
     if not (core / "chat.py").is_file():
         raise RuntimeError(
-            f"Cluster AI source not found at {core}. Set CLUSTERAI_CORE_DIR "
+            f"Cluster AI core source was not found at {core}. Set CLUSTERAI_CORE_DIR "
             "to your cloned Cluster-ai repository."
         )
     if str(core) not in sys.path:
@@ -294,6 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"Cluster AI CLI {VERSION}")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("doctor", help="check local model/runtime prerequisites")
+    sub.add_parser("version", help="show CLI version")
     sub.add_parser("sessions", help="list saved chat sessions")
     config = sub.add_parser("config", help="configure the local CLI")
     config.add_argument("key", nargs="?")
@@ -318,6 +319,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "doctor":
         return doctor()
+    if args.command == "version":
+        print(f"Cluster AI CLI {VERSION}")
+        return 0
     if args.command == "sessions":
         show_sessions()
         return 0
