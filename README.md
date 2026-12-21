@@ -6,7 +6,7 @@ This is an independent implementation. It does not copy Codex source or claim fe
 
 ## Status
 
-**Development release: 0.2.0.** The interactive client and local session manager are implemented. Termux APT packaging and publication are not complete, so `pkg install clusterai` is a target install command, not yet a working repository install.
+**Development release: 0.3.0.** The interactive client and local session manager are implemented. Termux APT packaging and publication are not complete, so `pkg install clusterai` is a target install command, not yet a working repository install.
 
 ## Development install (Termux)
 
@@ -64,6 +64,9 @@ clusterai
 clusterai chat --cpu
 clusterai chat --session SESSION_ID
 clusterai doctor
+clusterai dataset status
+clusterai dataset preflight
+clusterai train --max-steps 100
 clusterai sessions
 clusterai config
 clusterai config checkpoint "$HOME/.clusterai/cluster_ai.pt"
@@ -72,6 +75,12 @@ clusterai --help
 ```
 
 Sessions and configuration are stored locally under `~/.clusterai/`. No chat history is uploaded by this CLI.
+
+## Official native dataset and training
+
+The CLI reads the official native dataset directly from the core repository at `data/native/cluster_native_v1.jsonl`; it does not maintain a second copy. Use `clusterai dataset status` to audit it and `clusterai dataset preflight` to check readiness. `clusterai train` runs the core native-only CPU pipeline, which verifies human-review evidence and rights status before preparing data or training. If a gate is pending, training stops without changing approvals.
+
+The current seed dataset is small. A successful run would be a pipeline smoke experiment, not a capable assistant model.
 
 ## Model integration
 
@@ -112,6 +121,7 @@ CI runs the same smoke tests on pushes and pull requests.
 - [x] Slash-command interface
 - [x] Local conversation persistence and resume
 - [x] Runtime diagnostics and local config
+- [x] Official native dataset status/preflight and gated training commands
 - [x] Automated smoke-test workflow
 - [ ] Better terminal rendering and streaming token output
 - [ ] Model download/import manager with checksum verification
