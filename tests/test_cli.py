@@ -26,6 +26,18 @@ class CliTests(unittest.TestCase):
         result = self.run_cli("--help")
         self.assertEqual(result.returncode, 0)
         self.assertIn("doctor", result.stdout)
+        self.assertIn("dataset", result.stdout)
+        self.assertIn("train", result.stdout)
+
+    def test_dataset_help_and_actions(self):
+        result = self.run_cli("dataset", "--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("preflight", result.stdout)
+
+    def test_train_help(self):
+        result = self.run_cli("train", "--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--max-steps", result.stdout)
 
     def test_missing_core_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
