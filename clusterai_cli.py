@@ -7,13 +7,14 @@ import argparse
 import json
 import os
 import shlex
+import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 APP_DIR = Path.home() / ".clusterai"
 SESSIONS_DIR = APP_DIR / "sessions"
 CONFIG_FILE = APP_DIR / "config.json"
@@ -127,6 +128,50 @@ def doctor() -> int:
         return 1
     print("\nLocal prerequisites found. Model quality is not assessed.")
     return 0
+
+
+
+def native_dataset_path() -> Path:
+    return core_dir() / "data" / "native" / "cluster_native_v1.jsonl"
+
+
+def run_dataset_check(preflight: bool = False) -> int:
+    core = core_dir()
+    script_name = "native_training_preflight.py" if preflight else "audit_native_dataset.py"
+    script = core / script_name
+    dataset = native_dataset_path()
+    if not script.is_file() or not dataset.is_file():
+        print(f"Official native dataset or {script_name} is missing under {core}.", file=sys.stderr)
+        return 2
+    output = APP_DIR / "artifacts" / ("native_training_preflight.json" if preflight else "native_dataset_audit.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if preflight:
+        config = core / "configs" / "native_cpu.json"
+        command = [sys.executable, str(script), "--dataset", str(dataset), "--config", str(config),
+                   "--output", str(output), "--require-ready"]
+    else:
+        command = [sys.executable, str(script), "--input", str(dataset), "--output", str(output)]
+    return subprocess.run(command, cwd=core, check=False).returncode
+
+
+def train_native(args: argparse.Namespace) -> int:
+    core = core_dir()
+    script = core / "scripts" / "run_native_training.sh"
+    if not script.is_file():
+        print(f"Native training runner was not found: {script}", file=sys.stderr)
+        return 2
+    if args.max_steps is not None and args.max_steps < 1:
+        print("--max-steps must be a positive integer.", file=sys.stderr)
+        return 2
+    env = os.environ.copy()
+    env["DATASET"] = str(native_dataset_path())
+    env["CONFIG"] = str(core / "configs" / "native_cpu.json")
+    if args.max_steps is not None:
+        env["MAX_STEPS"] = str(args.max_steps)
+    print("Using the official Cluster AI native dataset (no third-party data).")
+    print(f"Dataset: {native_dataset_path()}")
+    print("The strict review/rights gate runs before any training begins.")
+    return subprocess.run(["bash", str(script)], cwd=core, env=env, check=False).returncode
 
 
 def show_sessions() -> None:
@@ -296,6 +341,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", help="check local model/runtime prerequisites")
     sub.add_parser("version", help="show CLI version")
     sub.add_parser("sessions", help="list saved chat sessions")
+    dataset = sub.add_parser("dataset", help="inspect the official native Cluster AI dataset")
+    dataset.add_argument("action", nargs="?", choices=("status", "preflight"), default="status")
+    train = sub.add_parser("train", help="run the gated native-only CPU training pipeline")
+    train.add_argument("--max-steps", type=int, help="override configured smoke-run steps")
     config = sub.add_parser("config", help="configure the local CLI")
     config.add_argument("key", nargs="?")
     config.add_argument("value", nargs="?")
@@ -325,6 +374,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sessions":
         show_sessions()
         return 0
+    if args.command == "dataset":
+        return run_dataset_check(preflight=args.action == "preflight")
+    if args.command == "train":
+        return train_native(args)
     if args.command == "config":
         config = load_config()
         if not args.key:
